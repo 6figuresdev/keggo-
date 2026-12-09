@@ -1,4 +1,5 @@
 """Autonomous monitor: scans trending Solana pools and raises alerts with explanations."""
+from concurrent.futures import ThreadPoolExecutor
 from . import cg, verify, ai
 
 
@@ -14,13 +15,15 @@ def trending(n=5):
 
 
 def run(n=5):
-    res = []
-    for a in trending(n):
+    def one(a):
         try:
             s = verify.scan(a)
             s["summary"] = ai.explain(s)
-            res.append(s)
+            return s
         except Exception as e:
-            res.append({"token": a, "error": str(e)})
+            return {"token": a, "error": str(e)}
+
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        res = list(ex.map(one, trending(n)))
     res.sort(key=lambda s: -s.get("risk_score", 0))
     return {"scanned": len(res), "alerts": [r for r in res if r.get("risk_label") in ("ELEVATED", "HIGH")], "all": res}

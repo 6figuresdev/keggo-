@@ -1,11 +1,26 @@
+import os, time, collections
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from . import verify as V, ai, monitor
 
 app = FastAPI(title="Keggo", description="Market integrity & agent verification. Data by CoinGecko API.")
 STATIC = Path(__file__).parent.parent / "static"
+_hits = collections.defaultdict(list)
+
+
+@app.middleware("http")
+async def rate_limit(request, call_next):
+    """Protects the shared CoinGecko quota and attestor wallet on a public deployment (per instance)."""
+    if request.url.path.startswith("/api/"):
+        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+        now, limit = time.time(), int(os.getenv("KEGGO_RATE_LIMIT", "30"))
+        hits = [t for t in _hits[ip] if now - t < 60]
+        if len(hits) >= limit:
+            return JSONResponse({"detail": f"Rate limit: max {limit} requests/minute"}, status_code=429)
+        _hits[ip] = hits + [now]
+    return await call_next(request)
 
 
 class Claim(BaseModel):

@@ -26,6 +26,9 @@ def _wallet_path():
 
 
 def load_wallet() -> Keypair:
+    secret = os.getenv("KEGGO_WALLET_SECRET")  # hosted deployments: JSON array of 64 ints
+    if secret:
+        return Keypair.from_bytes(bytes(json.loads(secret)))
     p = _wallet_path()
     if not os.path.exists(p):
         raise RuntimeError("No attestor wallet yet. Run: python -m keggo.anchor new-wallet")

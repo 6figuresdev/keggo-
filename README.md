@@ -48,5 +48,8 @@ Each response is hashed and stored as evidence so any verdict can be re-checked.
 ## How Solana is used
 All analysis is on Solana on-chain data (pools, holders, token authorities). Verdict hashes are anchored on-chain via the Solana Memo program (see above).
 
+## Deploy (Vercel)
+Import the GitHub repo in Vercel (framework: Other/FastAPI). Set environment variables: `COINGECKO_API_KEY`, `KEGGO_WALLET_SECRET` (contents of a funded **devnet** wallet file), `SOLANA_RPC_URL`, `SOLANA_CLUSTER=devnet`, optionally `ANTHROPIC_API_KEY`. Note: the SQLite ledger lives in `/tmp` on Vercel and resets on cold starts; use a hosted database for durable history.
+
 ## Roadmap
 OHLCV pump-and-dump detection, top-trader/wallet PnL checks, free-text claim parsing with an LLM, signed agent identities.

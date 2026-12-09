@@ -7,7 +7,7 @@ OPS = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b, "<": lambda a, b: a <
 
 
 def _db():
-    c = sqlite3.connect(os.getenv("KEGGO_DB", "keggo.db"))
+    c = sqlite3.connect(os.getenv("KEGGO_DB", "/tmp/keggo.db" if os.getenv("VERCEL") else "keggo.db"))
     c.row_factory = sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, agent TEXT, ts TEXT,
         token TEXT, metric TEXT, op TEXT, value TEXT, observed TEXT, verdict TEXT,

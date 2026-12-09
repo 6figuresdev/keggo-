@@ -1,5 +1,6 @@
 import os
 os.environ["KEGGO_DEMO"] = "1"
+os.environ["KEGGO_RATE_LIMIT"] = "1000"
 os.environ["KEGGO_DB"] = ":memory:" if False else "/tmp/keggo_test.db"
 if os.path.exists("/tmp/keggo_test.db"): os.remove("/tmp/keggo_test.db")
 from fastapi.testclient import TestClient
@@ -65,3 +66,12 @@ def test_anchor_builds_signed_memo_tx(monkeypatch, tmp_path):
     r = c.post(f"/api/claims/{claim['id']}/anchor").json()
     assert r["tx_sig"] == "FAKESIG123" and r["memo"].startswith("keggo:v1:REFUTED:") and sent["tx"]
     assert c.post(f"/api/claims/{claim['id']}/anchor").status_code == 400  # no double anchoring
+
+
+def test_rate_limit(monkeypatch):
+    monkeypatch.setenv("KEGGO_RATE_LIMIT", "2")
+    from keggo import app as appmod
+    appmod._hits.clear()
+    codes = [c.get("/api/agents").status_code for _ in range(4)]
+    assert codes[:2] == [200, 200] and codes[-1] == 429
+    appmod._hits.clear()
