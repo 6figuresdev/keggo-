@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keggo — Market Integrity & Agent Verification</title>
+<style>
+:root{--bg:#0e1117;--card:#171b24;--fg:#e8ecf3;--mut:#8b94a7;--ok:#3ddc97;--bad:#ff5d6c;--warn:#ffc857;--ac:#7c9cff}
+@media(prefers-color-scheme:light){:root{--bg:#f5f6f8;--card:#fff;--fg:#14171f;--mut:#5d667a}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:980px;margin:auto;padding:24px 16px}h1{margin:0}p.s{color:var(--mut);margin:4px 0 20px}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px}
+input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #3a4258;background:transparent;color:var(--fg)}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer}.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1;min-width:140px}
+.pill{padding:2px 10px;border-radius:99px;font-weight:600}.LOW,.VERIFIED{color:var(--ok)}.HIGH,.REFUTED{color:var(--bad)}.ELEVATED,.INCONCLUSIVE{color:var(--warn)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #2a3142}code{font-size:12px;color:var(--mut);word-break:break-all}
+footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
+</style></head><body><main>
+<h1>Keggo</h1><p class="s">Market Intelligence &amp; Verification Engine for Solana tokens and AI agents.</p>
+<div class="card"><h3>1 · Integrity scan</h3><div class="row"><input id="tok" placeholder="Solana token address (demo: DemoRug / DemoSafe)"><button onclick="scan()">Scan</button></div><div id="scan"></div></div>
+<div class="card"><h3>2 · Verify an agent's claim</h3><div class="row">
+<input id="ag" placeholder="agent name" value="alpha-bot"><input id="ct" placeholder="token address">
+<select id="m"><option>liquidity_usd</option><option>volume_24h_usd</option><option>top10_holder_pct</option><option>gt_score</option><option>integrity_risk_score</option><option>mint_authority_active</option></select>
+<select id="op"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option><option>==</option></select>
+<input id="v" placeholder="value (number, or true/false)"><button onclick="claim()">Verify</button></div><div id="cl"></div></div>
+<div class="card"><h3>3 · Agent reliability ledger</h3><div id="lb"></div></div>
+<footer>Data by <a href="https://www.coingecko.com/en/api" style="color:var(--ac)">CoinGecko API</a> · Every verdict links to a reproducible evidence hash</footer>
+</main><script>
+const $=i=>document.getElementById(i),j=async r=>{const d=await r.json();if(!r.ok)throw new Error(d.detail||r.status);return d};
+const ev=e=>e.map(x=>`<div><code>${x.endpoint} @ ${x.fetched_at}<br>sha256 ${x.sha256}</code></div>`).join('');
+async function scan(){try{const d=await j(await fetch('/api/scan/'+encodeURIComponent($('tok').value.trim())));
+$('scan').innerHTML=`<h2>Risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2>`+
+(d.signals.length?'<table>'+d.signals.map(s=>`<tr><td>${s.signal}</td><td>+${s.points}</td><td>${s.detail}</td></tr>`).join('')+'</table>':'<p>No red flags detected.</p>')+'<h4>Evidence</h4>'+ev(d.evidence)}catch(e){$('scan').textContent=e.message}}
+async function claim(){try{let v=$('v').value.trim();v=v==='true'?true:v==='false'?false:Number(v);
+const d=await j(await fetch('/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:$('ag').value,token:$('ct').value.trim(),metric:$('m').value,op:$('op').value,value:v})}));
+$('cl').innerHTML=`<h2><span class="pill ${d.verdict}">${d.verdict}</span></h2><p>Claim: ${d.claim} · Observed: <b>${d.observed}</b></p>`+ev(d.evidence);lb()}catch(e){$('cl').textContent=e.message}}
+async function lb(){const a=await j(await fetch('/api/agents'));$('lb').innerHTML=a.length?'<table><tr><th>Agent</th><th>Verified</th><th>Refuted</th><th>Inconclusive</th><th>Reliability</th></tr>'+a.map(x=>`<tr><td>${x.agent}</td><td>${x.verified}</td><td>${x.refuted}</td><td>${x.inconclusive}</td><td>${(x.reliability*100).toFixed(1)}%</td></tr>`).join('')+'</table>':'<p>No claims yet.</p>'}
+lb();
+</script></body></html>

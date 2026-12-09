@@ -1,0 +1,65 @@
+"""Verify AI agents' market claims against fresh evidence and track their reliability."""
+import os, json, hashlib, sqlite3, datetime as dt
+from . import signals
+
+OPS = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b, "<": lambda a, b: a < b,
+       "<=": lambda a, b: a <= b, "==": lambda a, b: a == b}
+
+
+def _db():
+    c = sqlite3.connect(os.getenv("KEGGO_DB", "keggo.db"))
+    c.row_factory = sqlite3.Row
+    c.execute("""CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, agent TEXT, ts TEXT,
+        token TEXT, metric TEXT, op TEXT, value TEXT, observed TEXT, verdict TEXT,
+        evidence_sha TEXT, evidence TEXT)""")
+    return c
+
+
+def scan(token: str):
+    m, ev = signals.collect(token)
+    total, label, sig = signals.score(m)
+    return {"token": token, "risk_score": total, "risk_label": label, "signals": sig,
+            "metrics": m, "evidence": [{k: e[k] for k in ("endpoint", "params", "fetched_at", "sha256")} for e in ev]}
+
+
+def verify(agent: str, token: str, metric: str, op: str, value):
+    m, ev = signals.collect(token)
+    m["integrity_risk_score"] = signals.score(m)[0]
+    obs = m.get(metric)
+    if obs is None or op not in OPS:
+        verdict = "INCONCLUSIVE"
+    else:
+        verdict = "VERIFIED" if OPS[op](obs, value) else "REFUTED"
+    meta = [{k: e[k] for k in ("endpoint", "params", "fetched_at", "sha256")} for e in ev]
+    sha = hashlib.sha256("".join(e["sha256"] for e in ev).encode()).hexdigest()
+    ts = dt.datetime.now(dt.timezone.utc).isoformat()
+    with _db() as c:
+        c.execute("INSERT INTO claims(agent,ts,token,metric,op,value,observed,verdict,evidence_sha,evidence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (agent, ts, token, metric, op, json.dumps(value), json.dumps(obs), verdict, sha, json.dumps(meta)))
+    return {"agent": agent, "token": token, "claim": f"{metric} {op} {value}", "observed": obs,
+            "verdict": verdict, "evidence_sha256": sha, "evidence": meta}
+
+
+def _rel(v, r):  # Bayesian mean with a uniform prior: new agents start at 0.5, not 100%
+    return round((v + 1) / (v + r + 2), 3)
+
+
+def leaderboard():
+    with _db() as c:
+        rows = c.execute("""SELECT agent,
+            SUM(verdict='VERIFIED') v, SUM(verdict='REFUTED') r, SUM(verdict='INCONCLUSIVE') i
+            FROM claims GROUP BY agent""").fetchall()
+    out = [{"agent": x["agent"], "verified": x["v"], "refuted": x["r"], "inconclusive": x["i"],
+            "reliability": _rel(x["v"], x["r"])} for x in rows]
+    return sorted(out, key=lambda a: -a["reliability"])
+
+
+def history(agent: str):
+    with _db() as c:
+        rows = c.execute("SELECT ts,verdict FROM claims WHERE agent=? ORDER BY id", (agent,)).fetchall()
+    v = r = 0
+    out = []
+    for x in rows:
+        v += x["verdict"] == "VERIFIED"; r += x["verdict"] == "REFUTED"
+        out.append({"ts": x["ts"], "verdict": x["verdict"], "reliability": _rel(v, r)})
+    return out
