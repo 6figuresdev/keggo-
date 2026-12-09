@@ -18,18 +18,23 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
 <input id="ag" placeholder="agent name" value="alpha-bot"><input id="ct" placeholder="token address">
 <select id="m"><option>liquidity_usd</option><option>volume_24h_usd</option><option>top10_holder_pct</option><option>gt_score</option><option>integrity_risk_score</option><option>mint_authority_active</option></select>
 <select id="op"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option><option>==</option></select>
-<input id="v" placeholder="value (number, or true/false)"><button onclick="claim()">Verify</button></div><div id="cl"></div></div>
+<input id="v" placeholder="value (number, or true/false)"><button onclick="claim()">Verify</button></div><div class="row" style="margin-top:8px"><input id="tx" placeholder='Or plain English: "DemoRug1 has top 10 holders below 20%"'><button onclick="claimText()">Verify (AI parse)</button></div><div id="cl"></div></div>
+<div class="card"><h3>Autonomous monitor</h3><button onclick="mon()">Scan trending Solana pools</button><div id="mo"></div></div>
 <div class="card"><h3>3 · Agent reliability ledger</h3><div id="lb"></div></div>
 <footer>Data by <a href="https://www.coingecko.com/en/api" style="color:var(--ac)">CoinGecko API</a> · Every verdict links to a reproducible evidence hash</footer>
 </main><script>
 const $=i=>document.getElementById(i),j=async r=>{const d=await r.json();if(!r.ok)throw new Error(d.detail||r.status);return d};
 const ev=e=>e.map(x=>`<div><code>${x.endpoint} @ ${x.fetched_at}<br>sha256 ${x.sha256}</code></div>`).join('');
 async function scan(){try{const d=await j(await fetch('/api/scan/'+encodeURIComponent($('tok').value.trim())));
-$('scan').innerHTML=`<h2>Risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2>`+
+$('scan').innerHTML=`<h2>Risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2><p>${d.summary||''}</p>`+
 (d.signals.length?'<table>'+d.signals.map(s=>`<tr><td>${s.signal}</td><td>+${s.points}</td><td>${s.detail}</td></tr>`).join('')+'</table>':'<p>No red flags detected.</p>')+'<h4>Evidence</h4>'+ev(d.evidence)}catch(e){$('scan').textContent=e.message}}
 async function claim(){try{let v=$('v').value.trim();v=v==='true'?true:v==='false'?false:Number(v);
 const d=await j(await fetch('/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:$('ag').value,token:$('ct').value.trim(),metric:$('m').value,op:$('op').value,value:v})}));
 $('cl').innerHTML=`<h2><span class="pill ${d.verdict}">${d.verdict}</span></h2><p>Claim: ${d.claim} · Observed: <b>${d.observed}</b></p>`+ev(d.evidence);lb()}catch(e){$('cl').textContent=e.message}}
 async function lb(){const a=await j(await fetch('/api/agents'));$('lb').innerHTML=a.length?'<table><tr><th>Agent</th><th>Verified</th><th>Refuted</th><th>Inconclusive</th><th>Reliability</th></tr>'+a.map(x=>`<tr><td>${x.agent}</td><td>${x.verified}</td><td>${x.refuted}</td><td>${x.inconclusive}</td><td>${(x.reliability*100).toFixed(1)}%</td></tr>`).join('')+'</table>':'<p>No claims yet.</p>'}
+async function claimText(){try{const d=await j(await fetch('/api/claims/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:$('ag').value,text:$('tx').value})}));
+$('cl').innerHTML=`<h2><span class="pill ${d.verdict}">${d.verdict}</span> <small>parsed by ${d.parser}</small></h2><p>Claim: ${d.claim} · Observed: <b>${d.observed}</b></p>`+ev(d.evidence);lb()}catch(e){$('cl').textContent=e.message}}
+async function mon(){$('mo').textContent='Scanning…';try{const d=await j(await fetch('/api/monitor/run',{method:'POST'}));
+$('mo').innerHTML=`<p>${d.scanned} scanned · ${d.alerts.length} alerts</p>`+d.all.map(r=>r.error?`<p>${r.token}: ${r.error}</p>`:`<p><span class="pill ${r.risk_label}">${r.risk_score}</span> <code>${r.token}</code><br>${r.summary}</p>`).join('')}catch(e){$('mo').textContent=e.message}}
 lb();
 </script></body></html>

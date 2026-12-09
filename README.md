@@ -11,6 +11,12 @@ Keggo detects suspicious activity on Solana tokens, independently verifies AI ag
 2. **Agent claim verification** – an agent submits a claim (e.g. `liquidity_usd > 1000000`). Keggo re-fetches the data and returns VERIFIED / REFUTED / INCONCLUSIVE plus an evidence bundle (endpoint, params, timestamp, SHA-256 of the response).
 3. **Reliability ledger** – per-agent Bayesian reliability score and history. New agents start at 50%, not 100%.
 
+## AI layer (Claude)
+- **Claim parsing:** agents can post claims in plain English ("`<token>` has top 10 holders below 20%"); Claude converts them to a structured claim that Keggo then verifies with CoinGecko data. The verdict never comes from the LLM, only from fetched evidence.
+- **Grounded explanations:** Claude summarizes each scan using only the computed signals.
+- **Autonomous monitor:** `POST /api/monitor/run` scans Solana trending pools and raises ELEVATED/HIGH alerts with explanations.
+- Set `ANTHROPIC_API_KEY` to enable; without it, rule-based fallbacks keep everything working.
+
 ## Setup
 ```bash
 git clone https://github.com/6figuresdev/keggo-.git && cd keggo-
@@ -26,6 +32,7 @@ Tests: `pytest -q`
 ## How Coingecko API is used
 Core to every feature. Calls to `https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`:
 - `/onchain/networks/solana/tokens/{address}/info` – GT Score, holder distribution, mint/freeze authority
+- `/onchain/networks/solana/trending_pools` – feeds the autonomous monitor
 - `/onchain/networks/solana/tokens/{address}/pools` – liquidity, 24h volume, buys/sells, unique buyers/sellers, pool age
 
 Each response is hashed and stored as evidence so any verdict can be re-checked. Data by Coingecko API (attributed in the UI).

@@ -2,7 +2,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from . import verify as V
+from . import verify as V, ai, monitor
 
 app = FastAPI(title="Keggo", description="Market integrity & agent verification. Data by CoinGecko API.")
 STATIC = Path(__file__).parent.parent / "static"
@@ -19,7 +19,9 @@ class Claim(BaseModel):
 @app.get("/api/scan/{token}")
 def scan(token: str):
     try:
-        return V.scan(token)
+        d = V.scan(token)
+        d["summary"] = ai.explain(d)
+        return d
     except Exception as e:
         raise HTTPException(502, f"upstream error: {e}")
 
@@ -45,3 +47,28 @@ def hist(name: str):
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+class TextClaim(BaseModel):
+    agent: str
+    text: str
+
+
+@app.post("/api/claims/text")
+def claim_text(c: TextClaim):
+    parsed, parser = ai.parse_claim(c.text)
+    if not parsed:
+        raise HTTPException(422, "Could not turn that into a verifiable claim (need a token address + a metric)")
+    try:
+        r = V.verify(c.agent, parsed["token"], parsed["metric"], parsed["op"], parsed["value"])
+    except Exception as e:
+        raise HTTPException(502, f"upstream error: {e}")
+    return {**r, "parsed": parsed, "parser": parser}
+
+
+@app.post("/api/monitor/run")
+def monitor_run(n: int = 5):
+    try:
+        return monitor.run(min(n, 10))
+    except Exception as e:
+        raise HTTPException(502, f"upstream error: {e}")

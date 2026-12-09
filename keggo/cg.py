@@ -16,6 +16,8 @@ def _sha(body) -> str:
 def _demo(path: str) -> dict:
     rug = "DemoRug" in path
     ago = lambda h: (_now() - dt.timedelta(hours=h)).isoformat()
+    if "trending_pools" in path:
+        return {"data": [{"relationships": {"base_token": {"data": {"id": f"solana_{n}"}}}} for n in ("DemoRug1", "DemoSafe1")]}
     if path.endswith("/info"):
         a = ({"gt_score": 12, "mint_authority": "yes", "freeze_authority": "yes",
               "holders": {"count": 310, "distribution_percentage": {"top_10": "81.5"}}} if rug else
