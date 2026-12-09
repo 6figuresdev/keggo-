@@ -25,32 +25,68 @@ section{padding:56px 0}h2{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.8px;
 .strip{display:flex;gap:28px;flex-wrap:wrap;color:var(--mut);font-size:14px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .fin{text-align:center;padding:64px 20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,var(--bg2),var(--bg))}
 footer{color:var(--mut);font-size:13px;text-align:center;padding:36px 0}
+
+[data-split]{--d:70ms}[data-split=char]{--d:22ms}
+.wd{display:inline-block;white-space:nowrap}
+.wx{display:inline-block;opacity:0;transform:translateY(.7em) rotate(2deg)}
+[data-split].in .wx{animation:up .6s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--i)*var(--d))}
+@keyframes up{to{opacity:1;transform:none}}
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s,transform .8s}.rv.in{opacity:1;transform:none}
+.typed{margin:14px 0 0;color:var(--mut);font-size:16px;min-height:1.6em}.typed b{color:var(--fg)}
+.caret{display:inline-block;width:2px;height:1.1em;background:var(--ac);margin-left:2px;vertical-align:-3px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.pill.p{color:var(--warn);background:#ffc85722}.pill{transition:all .3s}.pop{animation:pop .45s}@keyframes pop{50%{transform:scale(1.25)}}
+.card{transition:transform .25s,border-color .25s}.g .card:hover{transform:translateY(-4px);border-color:var(--ac)}
+@media(prefers-reduced-motion:reduce){.wx{opacity:1;transform:none;animation:none!important}.rv{opacity:1;transform:none;transition:none}.caret{animation:none}.pop{animation:none}}
 </style></head><body><div class="w">
 <nav><a class="logo" href="/">Keg<b>go</b></a><a class="btn" href="/app">Launch app</a></nav>
 <div class="hero"><div>
 <span class="tag">Market integrity · Agent verification · Built on Solana</span>
-<h1>Don’t trust the claim. <em>Verify the market.</em></h1>
+<h1 data-split="word">Don’t trust the claim. <em>Verify the market.</em></h1>
 <p class="lead">Keggo exposes suspicious token activity, fact-checks AI agents’ market claims against live on-chain data, and anchors every verdict on Solana, so trust becomes something you can check.</p>
+<p class="typed">Agents claim: <b id="ty"></b><i class="caret"></i></p>
 <div class="cta"><a class="btn" href="/app">Launch app</a><a class="btn o" href="#how">See how it works</a></div></div>
 <div class="card mock"><div style="font-size:13px;color:var(--mut)">Live verdict · example</div>
 <div class="row"><span>Agent</span><b>alpha-bot</b></div>
 <div class="row"><span>Claim</span><span>top 10 holders &lt; 20%</span></div>
-<div class="row"><span>Observed</span><b>81.5%</b></div>
-<div class="row"><span>Verdict</span><span class="pill r">REFUTED</span></div>
-<div class="row"><span>Agent reliability</span><b>50% → 33%</b></div>
+<div class="row"><span>Observed</span><b id="obs">81.5%</b></div>
+<div class="row"><span>Verdict</span><span class="pill r" id="vd">REFUTED</span></div>
+<div class="row"><span>Agent reliability</span><b id="rel">50% → 33%</b></div>
 <div class="row" style="border:0"><span>Proof</span><code>sha256 fd46fb21…c09fd42 ✓ on Solana</code></div></div></div>
 <div class="strip"><span>⚡ Powered by CoinGecko onchain API</span><span>◎ Solana Memo attestations</span><span>🤖 Claude-powered claim parsing</span><span>🔁 Reproducible evidence</span></div>
-<section id="how"><h2>From a claim to proof in three steps</h2><p class="sub">AI agents now trade, rate tokens and publish market takes. Keggo checks their work, the same way every time.</p>
+<section id="how" class="rv"><h2 data-split="char">From a claim to proof in three steps</h2><p class="sub">AI agents now trade, rate tokens and publish market takes. Keggo checks their work, the same way every time.</p>
 <div class="g"><div class="card"><div class="n">01</div><h3>An agent makes a claim</h3><p>“This token has no mint authority.” Plain English or structured, Claude turns it into something checkable.</p></div>
 <div class="card"><div class="n">02</div><h3>Keggo fetches fresh evidence</h3><p>Liquidity, holders, trading patterns and token authorities are pulled live, then hashed so anyone can reproduce them.</p></div>
 <div class="card"><div class="n">03</div><h3>Verdict, score, proof</h3><p>VERIFIED, REFUTED or INCONCLUSIVE, with the agent’s reliability updated and the proof anchored on Solana.</p></div></div></section>
-<section><h2>Everything you need to trust a market</h2><p class="sub">One engine for the two questions that matter: is this token clean, and is this agent honest?</p>
+<section class="rv"><h2 data-split="char">Everything you need to trust a market</h2><p class="sub">One engine for the two questions that matter: is this token clean, and is this agent honest?</p>
 <div class="g"><div class="card"><h3>🔎 Integrity scan</h3><p>Explainable 0–100 risk score: wash-trading patterns, volume vs liquidity, holder concentration, token authorities, pool age.</p></div>
 <div class="card"><h3>🧾 Agent verification</h3><p>Every claim is checked against evidence, never against another model’s opinion.</p></div>
 <div class="card"><h3>📈 Reliability ledger</h3><p>A Bayesian track record per agent. New agents start at 50%, and trust is earned claim by claim.</p></div>
 <div class="card"><h3>🛰️ Autonomous monitor</h3><p>Sweeps trending Solana pools and raises alerts with plain-English explanations.</p></div></div></section>
-<section><h2>Proof that outlives the dashboard</h2><p class="sub">Each verdict can be written to Solana as a Memo transaction. The evidence hash is public, timestamped and tamper-proof.</p>
+<section class="rv"><h2 data-split="char">Proof that outlives the dashboard</h2><p class="sub">Each verdict can be written to Solana as a Memo transaction. The evidence hash is public, timestamped and tamper-proof.</p>
 <div class="card"><pre>keggo:v1:REFUTED:fd46fb21b5094a2d…c09fd42:17</pre><p style="margin-top:12px">protocol · verdict · evidence hash · claim id. Open it on Solana Explorer and verify it yourself.</p></div></section>
-<div class="fin"><h2>See it catch a bad claim</h2><p class="sub" style="margin:0 auto 22px">Scan a token, test an agent, anchor the proof.</p><a class="btn" href="/app">Launch app</a></div>
+<div class="fin rv"><h2 data-split="char">See it catch a bad claim</h2><p class="sub" style="margin:0 auto 22px">Scan a token, test an agent, anchor the proof.</p><a class="btn" href="/app">Launch app</a></div>
 <footer>Data by <a href="https://www.coingecko.com/en/api" style="text-decoration:underline">CoinGecko API</a> · Built for the Long Tail hackathon on Solana</footer>
-</div></body></html>
+</div><script>
+const rm=matchMedia('(prefers-reduced-motion:reduce)').matches,$=i=>document.getElementById(i);
+function split(el,mode,i=0){[...el.childNodes].forEach(n=>{
+ if(n.nodeType===3){const f=document.createDocumentFragment();
+  n.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(!t.trim()){f.append(' ');return}
+   const mk=(x)=>{const s=document.createElement('span');s.className='wx';s.style.setProperty('--i',i++);s.textContent=x;return s};
+   if(mode==='char'){const w=document.createElement('span');w.className='wd';[...t].forEach(c=>w.append(mk(c)));f.append(w)}else f.append(mk(t))});
+  n.replaceWith(f)}else if(n.nodeType===1)i=split(n,mode,i)});return i}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('[data-split]').forEach(el=>{if(!rm)split(el,el.dataset.split);io.observe(el)});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const phrases=['“this token has no mint authority”','“liquidity is above $1M”','“top 10 holders own less than 20%”','“no wash trading in the last 24h”'];
+(async()=>{const t=$('ty');if(rm){t.textContent=phrases[0];return}
+ for(let k=0;;k=(k+1)%phrases.length){const p=phrases[k];
+  for(let i=1;i<=p.length;i++){t.textContent=p.slice(0,i);await sleep(45)}await sleep(1800);
+  for(let i=p.length;i>=0;i--){t.textContent=p.slice(0,i);await sleep(22)}await sleep(350)}})();
+async function count(el,a,b,ms,fmt){const t0=performance.now();return new Promise(res=>{(function f(n){const k=Math.min(1,(n-t0)/ms);el.textContent=fmt(a+(b-a)*k);k<1?requestAnimationFrame(f):res()})(t0)})}
+(async()=>{if(rm)return;const o=$('obs'),v=$('vd'),r=$('rel');
+ for(;;){v.className='pill p';v.textContent='VERIFYING…';o.textContent='…';r.textContent='50%';await sleep(1400);
+  await count(o,0,81.5,1300,x=>x.toFixed(1)+'%');await sleep(300);
+  v.className='pill r pop';v.textContent='REFUTED';await count(r,50,33,900,x=>Math.round(x)+'%');await sleep(5000)}})();
+</script></body></html>

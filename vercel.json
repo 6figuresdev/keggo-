@@ -1,3 +1,4 @@
 {
-  "functions": { "index.py": { "maxDuration": 60, "includeFiles": "static/**" } }
+  "functions": { "index.py": { "maxDuration": 60, "includeFiles": "static/**" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.py" }]
 }

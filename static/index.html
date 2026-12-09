@@ -11,6 +11,9 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer}.row{display:flex
 .pill{padding:2px 10px;border-radius:99px;font-weight:600}.LOW,.VERIFIED{color:var(--ok)}.HIGH,.REFUTED{color:var(--bad)}.ELEVATED,.INCONCLUSIVE{color:var(--warn)}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #2a3142}code{font-size:12px;color:var(--mut);word-break:break-all}
 footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
+.w{display:inline-block;opacity:0;transform:translateY(.5em);animation:up .5s forwards;animation-delay:calc(var(--i)*40ms)}
+@keyframes up{to{opacity:1;transform:none}}.pill{display:inline-block;animation:pop .4s}@keyframes pop{50%{transform:scale(1.25)}}
+.card{overflow-x:auto}@media(prefers-reduced-motion:reduce){.w{opacity:1;transform:none;animation:none}.pill{animation:none}}
 </style></head><body><main>
 <h1><a href="/" style="color:inherit;text-decoration:none">Keggo</a> <small style="color:var(--mut);font-size:14px">app</small></h1><p class="s">Market Intelligence &amp; Verification Engine for Solana tokens and AI agents.</p>
 <div class="card"><h3>1 · Integrity scan</h3><div class="row"><input id="tok" placeholder="Solana token address (demo: DemoRug / DemoSafe)"><button onclick="scan()">Scan</button></div><div id="scan"></div></div>
@@ -26,7 +29,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
 const $=i=>document.getElementById(i),j=async r=>{const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Please fill in every field');return d};
 const ev=e=>e.map(x=>`<div><code>${x.endpoint} @ ${x.fetched_at}<br>sha256 ${x.sha256}</code></div>`).join('');
 async function scan(){try{const d=await j(await fetch('/api/scan/'+encodeURIComponent($('tok').value.trim())));
-$('scan').innerHTML=`<h2>Risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2><p>${d.summary||''}</p>`+
+$('scan').innerHTML=`<h2>Risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2><p class="sm">${d.summary||''}</p>`+
 (d.signals.length?'<table>'+d.signals.map(s=>`<tr><td>${s.signal}</td><td>+${s.points}</td><td>${s.detail}</td></tr>`).join('')+'</table>':'<p>No red flags detected.</p>')+'<h4>Evidence</h4>'+ev(d.evidence)}catch(e){$('scan').textContent=e.message}}
 async function claim(){try{let v=$('v').value.trim();v=v==='true'?true:v==='false'?false:Number(v);
 const d=await j(await fetch('/api/claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:$('ag').value,token:$('ct').value.trim(),metric:$('m').value,op:$('op').value,value:v})}));
@@ -35,8 +38,10 @@ async function lb(){const a=await j(await fetch('/api/agents'));$('lb').innerHTM
 async function claimText(){try{const d=await j(await fetch('/api/claims/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:$('ag').value,text:$('tx').value})}));
 $('cl').innerHTML=`<h2><span class="pill ${d.verdict}">${d.verdict}</span> <small>parsed by ${d.parser}</small></h2><p>Claim: ${d.claim} · Observed: <b>${d.observed}</b></p>`+ev(d.evidence)+anc(d.id);lb()}catch(e){$('cl').textContent=e.message}}
 async function mon(){$('mo').textContent='Scanning…';try{const d=await j(await fetch('/api/monitor/run',{method:'POST'}));
-$('mo').innerHTML=`<p>${d.scanned} scanned · ${d.alerts.length} alerts</p>`+d.all.map(r=>r.error?`<p>${r.token}: ${r.error}</p>`:`<p><span class="pill ${r.risk_label}">${r.risk_score}</span> <code>${r.token}</code><br>${r.summary}</p>`).join('')}catch(e){$('mo').textContent=e.message}}
+$('mo').innerHTML=`<p>${d.scanned} scanned · ${d.alerts.length} alerts</p>`+d.all.map(r=>r.error?`<p>${r.token}: ${r.error}</p>`:`<p><span class="pill ${r.risk_label}">${r.risk_score}</span> <code>${r.token}</code><br><span class="sm">${r.summary}</span></p>`).join('')}catch(e){$('mo').textContent=e.message}}
 const anc=id=>`<p><button onclick="anchor(${id})">Anchor proof on Solana</button> <span id="an${id}"></span></p>`;
 async function anchor(id){const s=$('an'+id);s.textContent='Sending…';try{const d=await j(await fetch(`/api/claims/${id}/anchor`,{method:'POST'}));s.innerHTML=`<a style="color:var(--ac)" target="_blank" href="${d.explorer_url}">View on Solana Explorer ↗</a>`}catch(e){s.textContent=e.message}}
+function words(el){const t=el.textContent;el.textContent='';t.split(' ').forEach((w,i)=>{const s=document.createElement('span');s.className='w';s.style.setProperty('--i',i);s.textContent=w;el.append(s,' ')})}
+new MutationObserver(()=>document.querySelectorAll('.sm:not(.d)').forEach(e=>{e.classList.add('d');words(e)})).observe(document.body,{childList:true,subtree:true});
 lb();
 </script></body></html>
