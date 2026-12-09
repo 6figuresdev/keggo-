@@ -1,7 +1,7 @@
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from . import verify as V, ai, monitor
 
 app = FastAPI(title="Keggo", description="Market integrity & agent verification. Data by CoinGecko API.")
@@ -10,7 +10,7 @@ STATIC = Path(__file__).parent.parent / "static"
 
 class Claim(BaseModel):
     agent: str
-    token: str
+    token: str = Field(min_length=3)
     metric: str  # liquidity_usd | volume_24h_usd | top10_holder_pct | mint_authority_active | freeze_authority_active | gt_score | integrity_risk_score
     op: str
     value: float | bool
@@ -45,7 +45,12 @@ def hist(name: str):
 
 
 @app.get("/")
-def index():
+def landing():
+    return FileResponse(STATIC / "landing.html")
+
+
+@app.get("/app")
+def product():
     return FileResponse(STATIC / "index.html")
 
 
@@ -72,3 +77,13 @@ def monitor_run(n: int = 5):
         return monitor.run(min(n, 10))
     except Exception as e:
         raise HTTPException(502, f"upstream error: {e}")
+
+
+@app.post("/api/claims/{claim_id}/anchor")
+def anchor_claim(claim_id: int):
+    try:
+        return V.anchor_claim(claim_id)
+    except KeyError:
+        raise HTTPException(404, "claim not found")
+    except Exception as e:
+        raise HTTPException(400, f"{e}")

@@ -11,6 +11,14 @@ Keggo detects suspicious activity on Solana tokens, independently verifies AI ag
 2. **Agent claim verification** – an agent submits a claim (e.g. `liquidity_usd > 1000000`). Keggo re-fetches the data and returns VERIFIED / REFUTED / INCONCLUSIVE plus an evidence bundle (endpoint, params, timestamp, SHA-256 of the response).
 3. **Reliability ledger** – per-agent Bayesian reliability score and history. New agents start at 50%, not 100%.
 
+## On-chain proof (Solana Memo)
+Any verdict can be anchored with one click ("Anchor proof on Solana"): Keggo's attestor wallet sends a Solana Memo transaction `keggo:v1:<VERDICT>:<evidence sha256>:<claim id>`, so the evidence hash is public and tamper-proof. Devnet by default.
+```bash
+python -m keggo.anchor new-wallet   # creates keggo-wallet.json (gitignored) and prints its address
+# fund it at https://faucet.solana.com (devnet), then:
+python -m keggo.anchor balance
+```
+
 ## AI layer (Claude)
 - **Claim parsing:** agents can post claims in plain English ("`<token>` has top 10 holders below 20%"); Claude converts them to a structured claim that Keggo then verifies with CoinGecko data. The verdict never comes from the LLM, only from fetched evidence.
 - **Grounded explanations:** Claude summarizes each scan using only the computed signals.
@@ -24,7 +32,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # add your COINGECKO_API_KEY
 set -a && source .env && set +a
-uvicorn keggo.app:app --reload   # open http://127.0.0.1:8000
+uvicorn keggo.app:app --reload   # open http://127.0.0.1:8000 (landing page) and click Launch app
 ```
 No key yet? Run on sample data: `KEGGO_DEMO=1 uvicorn keggo.app:app` and scan `DemoRug1` vs `DemoSafe1`.
 Tests: `pytest -q`
@@ -38,7 +46,7 @@ Core to every feature. Calls to `https://pro-api.coingecko.com/api/v3` with `x-c
 Each response is hashed and stored as evidence so any verdict can be re-checked. Data by Coingecko API (attributed in the UI).
 
 ## How Solana is used
-All analysis is on Solana on-chain data (pools, holders, token authorities). Verdicts are structured so their evidence hash can be anchored on-chain (roadmap).
+All analysis is on Solana on-chain data (pools, holders, token authorities). Verdict hashes are anchored on-chain via the Solana Memo program (see above).
 
 ## Roadmap
-Anchor verdict hashes on Solana via Memo, OHLCV pump-and-dump detection, top-trader/wallet PnL checks, free-text claim parsing with an LLM, signed agent identities.
+OHLCV pump-and-dump detection, top-trader/wallet PnL checks, free-text claim parsing with an LLM, signed agent identities.

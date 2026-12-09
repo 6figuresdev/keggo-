@@ -11,14 +11,18 @@ def _db():
     c.row_factory = sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, agent TEXT, ts TEXT,
         token TEXT, metric TEXT, op TEXT, value TEXT, observed TEXT, verdict TEXT,
-        evidence_sha TEXT, evidence TEXT)""")
+        evidence_sha TEXT, evidence TEXT, tx_sig TEXT)""")
+    try:
+        c.execute("ALTER TABLE claims ADD COLUMN tx_sig TEXT")
+    except sqlite3.OperationalError:
+        pass
     return c
 
 
 def scan(token: str):
     m, ev = signals.collect(token)
     total, label, sig = signals.score(m)
-    return {"token": token, "risk_score": total, "risk_label": label, "signals": sig,
+    return {"token": m["token_address"], "risk_score": total, "risk_label": label, "signals": sig,
             "metrics": m, "evidence": [{k: e[k] for k in ("endpoint", "params", "fetched_at", "sha256")} for e in ev]}
 
 
@@ -34,9 +38,9 @@ def verify(agent: str, token: str, metric: str, op: str, value):
     sha = hashlib.sha256("".join(e["sha256"] for e in ev).encode()).hexdigest()
     ts = dt.datetime.now(dt.timezone.utc).isoformat()
     with _db() as c:
-        c.execute("INSERT INTO claims(agent,ts,token,metric,op,value,observed,verdict,evidence_sha,evidence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        cur = c.execute("INSERT INTO claims(agent,ts,token,metric,op,value,observed,verdict,evidence_sha,evidence) VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (agent, ts, token, metric, op, json.dumps(value), json.dumps(obs), verdict, sha, json.dumps(meta)))
-    return {"agent": agent, "token": token, "claim": f"{metric} {op} {value}", "observed": obs,
+    return {"id": cur.lastrowid, "agent": agent, "token": token, "claim": f"{metric} {op} {value}", "observed": obs,
             "verdict": verdict, "evidence_sha256": sha, "evidence": meta}
 
 
@@ -63,3 +67,16 @@ def history(agent: str):
         v += x["verdict"] == "VERIFIED"; r += x["verdict"] == "REFUTED"
         out.append({"ts": x["ts"], "verdict": x["verdict"], "reliability": _rel(v, r)})
     return out
+
+
+def anchor_claim(claim_id: int):
+    from . import anchor as A
+    with _db() as c:
+        row = c.execute("SELECT verdict,evidence_sha,tx_sig FROM claims WHERE id=?", (claim_id,)).fetchone()
+        if not row:
+            raise KeyError(claim_id)
+        if row["tx_sig"]:
+            raise ValueError("already anchored: " + row["tx_sig"])
+        res = A.anchor(claim_id, row["verdict"], row["evidence_sha"])
+        c.execute("UPDATE claims SET tx_sig=? WHERE id=?", (res["tx_sig"], claim_id))
+    return res
