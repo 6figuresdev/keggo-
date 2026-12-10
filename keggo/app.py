@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
-from . import verify as V, ai, monitor
+from . import verify as V, ai, monitor, launch, passport, promises
 
 app = FastAPI(title="Keggo", description="Market integrity & agent verification. Data by CoinGecko API.")
 STATIC = Path(__file__).parent.parent / "static"
@@ -102,3 +102,66 @@ def anchor_claim(claim_id: int):
         raise HTTPException(404, "claim not found")
     except Exception as e:
         raise HTTPException(400, f"{e}")
+
+
+class LaunchReq(BaseModel):
+    token: str = Field(min_length=3)
+    sale_price_usd: float | None = None
+
+
+class PromiseReq(BaseModel):
+    token: str = Field(min_length=3)
+    text: str = Field(min_length=3)
+    metric: str
+    op: str
+    value: float | bool
+    deadline: str  # YYYY-MM-DD
+
+
+def _guard(fn, *a):
+    try:
+        return fn(*a)
+    except KeyError:
+        raise HTTPException(404, "not found")
+    except Exception as e:
+        raise HTTPException(400, f"{e}")
+
+
+@app.post("/api/launch")
+def launch_ep(r: LaunchReq):
+    return _guard(launch.analyze, r.token, r.sale_price_usd)
+
+
+@app.post("/api/passports")
+def passport_new(r: LaunchReq):
+    return _guard(passport.create, r.token, r.sale_price_usd)
+
+
+@app.get("/api/passports/{pid}")
+def passport_get(pid: int):
+    return _guard(passport.get, pid)
+
+
+@app.post("/api/passports/{pid}/anchor")
+def passport_anchor(pid: int):
+    return _guard(passport.anchor_passport, pid)
+
+
+@app.post("/api/promises")
+def promise_add(r: PromiseReq):
+    return _guard(promises.add, r.token, r.text, r.metric, r.op, r.value, r.deadline)
+
+
+@app.get("/api/promises")
+def promise_list():
+    return promises.listing()
+
+
+@app.post("/api/promises/{pid}/check")
+def promise_check(pid: int):
+    return _guard(promises.check, pid)
+
+
+@app.get("/api/promises/{pid}/history")
+def promise_hist(pid: int):
+    return promises.history(pid)

@@ -14,6 +14,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
 .w{display:inline-block;opacity:0;transform:translateY(.5em);animation:up .5s forwards;animation-delay:calc(var(--i)*40ms)}
 @keyframes up{to{opacity:1;transform:none}}.pill{display:inline-block;animation:pop .4s}@keyframes pop{50%{transform:scale(1.25)}}
 .card{overflow-x:auto}@media(prefers-reduced-motion:reduce){.w{opacity:1;transform:none;animation:none}.pill{animation:none}}
+.KEPT,.ON_TRACK{color:var(--ok)}.BROKEN,.REGRESSED{color:var(--bad)}.PENDING,.UNKNOWN{color:var(--warn)}td small{color:var(--mut)}
 </style></head><body><main>
 <h1><a href="/" style="color:inherit;text-decoration:none">Keggo</a> <small style="color:var(--mut);font-size:14px">app</small></h1><p class="s">Market Intelligence &amp; Verification Engine for Solana tokens and AI agents.</p>
 <div class="card"><h3>1 · Integrity scan</h3><div class="row"><input id="tok" placeholder="Solana token address (demo: DemoRug / DemoSafe)"><button onclick="scan()">Scan</button></div><div id="scan"></div></div>
@@ -23,6 +24,10 @@ footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
 <select id="op"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option><option>==</option></select>
 <input id="v" placeholder="value (number, or true/false)"><button onclick="claim()">Verify</button></div><div class="row" style="margin-top:8px"><input id="tx" placeholder='Or plain English: "DemoRug1 has top 10 holders below 20%"'><button onclick="claimText()">Verify (AI parse)</button></div><div id="cl"></div></div>
 <div class="card"><h3>Autonomous monitor</h3><button onclick="mon()">Scan trending Solana pools</button><div id="mo"></div></div>
+<div class="card"><h3>Launch Integrity Engine</h3><div class="row"><input id="ln" placeholder="token address"><input id="lp" placeholder="public-sale price USD (optional)" style="flex:.6"><button onclick="launchRun()">Analyze launch</button><button onclick="mkPassport()">Create Evidence Passport</button></div><div id="lo"></div></div>
+<div class="card"><h3>Promise vs Reality</h3><div class="row"><input id="pt" placeholder="token address"><input id="px" placeholder='promise, e.g. "liquidity above $1M"'>
+<select id="pm"><option>liquidity_usd</option><option>volume_24h_usd</option><option>top10_holder_pct</option><option>gt_score</option><option>integrity_risk_score</option><option>mint_authority_active</option></select>
+<select id="po"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option><option>==</option></select><input id="pv" placeholder="value" style="flex:.4"><input id="pd" type="date"><button onclick="addPromise()">Track promise</button></div><div id="pr"></div></div>
 <div class="card"><h3>3 · Agent reliability ledger</h3><div id="lb"></div></div>
 <footer>Data by <a href="https://www.coingecko.com/en/api" style="color:var(--ac)">CoinGecko API</a> · Every verdict links to a reproducible evidence hash</footer>
 </main><script>
@@ -43,5 +48,20 @@ const anc=id=>`<p><button onclick="anchor(${id})">Anchor proof on Solana</button
 async function anchor(id){const s=$('an'+id);s.textContent='Sending…';try{const d=await j(await fetch(`/api/claims/${id}/anchor`,{method:'POST'}));s.innerHTML=`<a style="color:var(--ac)" target="_blank" href="${d.explorer_url}">View on Solana Explorer ↗</a>`}catch(e){s.textContent=e.message}}
 function words(el){const t=el.textContent;el.textContent='';t.split(' ').forEach((w,i)=>{const s=document.createElement('span');s.className='w';s.style.setProperty('--i',i);s.textContent=w;el.append(s,' ')})}
 new MutationObserver(()=>document.querySelectorAll('.sm:not(.d)').forEach(e=>{e.classList.add('d');words(e)})).observe(document.body,{childList:true,subtree:true});
+const nf=v=>v==null?'–':typeof v==='number'?(Math.abs(v)<1?v.toPrecision(3):v.toLocaleString(undefined,{maximumFractionDigits:2})):v;
+async function launchRun(){const o=$('lo');o.textContent='Analyzing…';try{const sp=$('lp').value.trim();
+ const d=await j(await fetch('/api/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('ln').value.trim(),sale_price_usd:sp?Number(sp):null})}));
+ const k=['launch_price_usd','peak_multiple','drawdown_from_peak_pct','early_volume_to_liquidity','first_hour_volume_share','fdv_to_liquidity','listing_vs_sale_multiple'];
+ o.innerHTML=`<h2>Launch risk <span class="pill ${d.risk_label}">${d.risk_score}/100 ${d.risk_label}</span></h2>`+(d.signals.length?'<table>'+d.signals.map(s=>`<tr><td>${s.signal}</td><td>+${s.points}</td><td>${s.detail}</td></tr>`).join('')+'</table>':'<p>No launch red flags detected.</p>')+
+ '<table>'+k.map(x=>`<tr><td><small>${x}</small></td><td>${nf(d.metrics[x])}</td></tr>`).join('')+'</table><h4>Evidence</h4>'+ev(d.evidence)}catch(e){o.textContent=e.message}}
+async function mkPassport(){const o=$('lo');o.textContent='Building passport…';try{const sp=$('lp').value.trim();
+ const d=await j(await fetch('/api/passports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('ln').value.trim(),sale_price_usd:sp?Number(sp):null})}));
+ o.innerHTML=`<h2>Evidence Passport #${d.id}</h2><p>Scan risk ${d.body.scan.risk_score} · launch risk ${d.body.launch.risk_score}</p><code>sha256 ${d.passport_sha256}</code><p><a style="color:var(--ac)" target="_blank" href="/api/passports/${d.id}">Open full report (JSON) ↗</a></p><p><button onclick="anchorPassport(${d.id})">Anchor passport on Solana</button> <span id="pa${d.id}"></span></p>`}catch(e){o.textContent=e.message}}
+async function anchorPassport(id){const s=$('pa'+id);s.textContent='Sending…';try{const d=await j(await fetch(`/api/passports/${id}/anchor`,{method:'POST'}));s.innerHTML=`<a style="color:var(--ac)" target="_blank" href="${d.explorer_url}">View on Solana Explorer ↗</a>`}catch(e){s.textContent=e.message}}
+async function addPromise(){try{let v=$('pv').value.trim();v=v==='true'?true:v==='false'?false:Number(v);
+ await j(await fetch('/api/promises',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('pt').value.trim(),text:$('px').value,metric:$('pm').value,op:$('po').value,value:v,deadline:$('pd').value})}));loadPromises()}catch(e){$('pr').textContent=e.message}}
+async function loadPromises(){const a=await j(await fetch('/api/promises'));$('pr').innerHTML=a.length?'<table><tr><th>Promise</th><th>Rule</th><th>Deadline</th><th>Status</th><th></th></tr>'+a.map(p=>`<tr><td>${p.text}<br><code>${p.token}</code></td><td>${p.metric} ${p.op} ${p.value}</td><td>${p.deadline}</td><td><span class="pill ${p.status}">${p.status}</span><br><small>${p.checks} checks</small></td><td><button onclick="chk(${p.id})">Check now</button></td></tr>`).join('')+'</table>':'<p>No promises tracked yet.</p>'}
+async function chk(id){try{await j(await fetch(`/api/promises/${id}/check`,{method:'POST'}));loadPromises()}catch(e){$('pr').textContent=e.message}}
+loadPromises();
 lb();
 </script></body></html>

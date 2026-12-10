@@ -45,16 +45,19 @@ def build_tx(kp: Keypair, memo: str, blockhash: str) -> Transaction:
     return Transaction([kp], Message.new_with_blockhash([ix], kp.pubkey(), bh), bh)
 
 
-def anchor(claim_id: int, verdict: str, evidence_sha: str) -> dict:
+def send_memo(memo: str) -> dict:
     kp = load_wallet()
-    memo = memo_text(claim_id, verdict, evidence_sha)
     bh = _rpc("getLatestBlockhash", [{"commitment": "finalized"}])["value"]["blockhash"]
     tx = build_tx(kp, memo, bh)
     sig = _rpc("sendTransaction", [base64.b64encode(bytes(tx)).decode(), {"encoding": "base64"}])
     cluster = os.getenv("SOLANA_CLUSTER", "devnet")
     q = "" if cluster == "mainnet-beta" else f"?cluster={cluster}"
-    return {"tx_sig": sig, "memo": memo, "attestor": str(kp.pubkey()),
+    return {"tx_sig": sig, "memo": memo, "attestor": str(kp.pubkey()), "cluster": cluster,
             "explorer_url": f"https://explorer.solana.com/tx/{sig}{q}"}
+
+
+def anchor(claim_id: int, verdict: str, evidence_sha: str) -> dict:
+    return send_memo(memo_text(claim_id, verdict, evidence_sha))
 
 
 if __name__ == "__main__":

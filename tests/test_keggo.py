@@ -75,3 +75,35 @@ def test_rate_limit(monkeypatch):
     codes = [c.get("/api/agents").status_code for _ in range(4)]
     assert codes[:2] == [200, 200] and codes[-1] == 429
     appmod._hits.clear()
+
+def test_launch_engine_demo():
+    rug = c.post("/api/launch", json={"token": "DemoRug1", "sale_price_usd": 0.000005}).json()
+    safe = c.post("/api/launch", json={"token": "DemoSafe1"}).json()
+    assert rug["risk_label"] != "LOW" and {s["signal"] for s in rug["signals"]} >= {"pump_and_collapse", "listing_far_above_sale"}
+    assert safe["risk_label"] == "LOW"
+
+def test_passport_hash_and_anchor(monkeypatch, tmp_path):
+    import json, hashlib
+    from solders.keypair import Keypair
+    from keggo import anchor as A, passport as P
+    w = tmp_path / "w.json"; w.write_text(json.dumps(list(bytes(Keypair()))))
+    monkeypatch.setenv("KEGGO_WALLET", str(w))
+    monkeypatch.setattr(A, "_rpc", lambda m, p: {"value": {"blockhash": "11111111111111111111111111111111"}} if m == "getLatestBlockhash" else "SIG9")
+    d = c.post("/api/passports", json={"token": "DemoRug1"}).json()
+    assert hashlib.sha256(P._canon(d["body"]).encode()).hexdigest() == d["passport_sha256"]
+    assert c.get(f"/api/passports/{d['id']}").json()["integrity_ok"] is True
+    r = c.post(f"/api/passports/{d['id']}/anchor").json()
+    assert r["memo"].startswith("keggo:passport:v1:" + d["passport_sha256"])
+
+def test_promise_lifecycle():
+    pid = c.post("/api/promises", json={"token": "DemoSafe1", "text": "liquidity above $1M", "metric": "liquidity_usd", "op": ">", "value": 1e6, "deadline": "2099-01-01"}).json()["id"]
+    assert c.post(f"/api/promises/{pid}/check").json()["status"] == "ON_TRACK"
+    pid2 = c.post("/api/promises", json={"token": "DemoRug1", "text": "top10 under 20%", "metric": "top10_holder_pct", "op": "<", "value": 20, "deadline": "2020-01-01"}).json()["id"]
+    assert c.post(f"/api/promises/{pid2}/check").json()["status"] == "BROKEN"
+    assert len(c.get(f"/api/promises/{pid}/history").json()) == 1
+
+def test_anchor_cap(monkeypatch):
+    from keggo import verify as V
+    monkeypatch.setenv("KEGGO_ANCHOR_DAILY_CAP", "0")
+    import pytest
+    with pytest.raises(ValueError): V.check_anchor_cap()

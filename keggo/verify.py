@@ -12,6 +12,9 @@ def _db():
     c.execute("""CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, agent TEXT, ts TEXT,
         token TEXT, metric TEXT, op TEXT, value TEXT, observed TEXT, verdict TEXT,
         evidence_sha TEXT, evidence TEXT, tx_sig TEXT)""")
+    c.executescript("""CREATE TABLE IF NOT EXISTS passports(id INTEGER PRIMARY KEY, ts TEXT, token TEXT, sha TEXT, body TEXT, tx_sig TEXT);
+        CREATE TABLE IF NOT EXISTS promises(id INTEGER PRIMARY KEY, ts TEXT, token TEXT, text TEXT, metric TEXT, op TEXT, value TEXT, deadline TEXT, status TEXT);
+        CREATE TABLE IF NOT EXISTS promise_checks(id INTEGER PRIMARY KEY, promise_id INTEGER, ts TEXT, observed TEXT, status TEXT, evidence_sha TEXT);""")
     try:
         c.execute("ALTER TABLE claims ADD COLUMN tx_sig TEXT")
     except sqlite3.OperationalError:
@@ -69,8 +72,19 @@ def history(agent: str):
     return out
 
 
+def check_anchor_cap():
+    """Hard daily ceiling on on-chain writes so a public deployment cannot drain the attestor wallet."""
+    cap, today = int(os.getenv("KEGGO_ANCHOR_DAILY_CAP", "200")), dt.datetime.now(dt.timezone.utc).date().isoformat()
+    with _db() as c:
+        n = c.execute("SELECT (SELECT COUNT(*) FROM claims WHERE tx_sig IS NOT NULL AND ts>=?)+"
+                      "(SELECT COUNT(*) FROM passports WHERE tx_sig IS NOT NULL AND ts>=?)", (today, today)).fetchone()[0]
+    if n >= cap:
+        raise ValueError(f"daily anchoring cap reached ({cap}); try again tomorrow")
+
+
 def anchor_claim(claim_id: int):
     from . import anchor as A
+    check_anchor_cap()
     with _db() as c:
         row = c.execute("SELECT verdict,evidence_sha,tx_sig FROM claims WHERE id=?", (claim_id,)).fetchone()
         if not row:

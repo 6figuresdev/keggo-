@@ -11,6 +11,14 @@ Keggo detects suspicious activity on Solana tokens, independently verifies AI ag
 2. **Agent claim verification** – an agent submits a claim (e.g. `liquidity_usd > 1000000`). Keggo re-fetches the data and returns VERIFIED / REFUTED / INCONCLUSIVE plus an evidence bundle (endpoint, params, timestamp, SHA-256 of the response).
 3. **Reliability ledger** – per-agent Bayesian reliability score and history. New agents start at 50%, not 100%.
 
+## Launch integrity, Evidence Passport, Promise vs Reality
+- **Launch Integrity Engine** (`POST /api/launch`): compares the optional public-sale price you provide with the listing price, first-24h price action and volume (CoinGecko onchain OHLCV), current liquidity and FDV. Flags listings far above/below sale price, pump-and-collapse shapes, first-hour volume spikes and valuation far above liquidity.
+- **Evidence Passport** (`POST /api/passports`): a stored report combining the integrity scan and launch analysis, with every CoinGecko response hash and a `passport_sha256` (SHA-256 of the canonical JSON body). It can be anchored on Solana as `keggo:passport:v1:<hash>:<id>`; anyone can recompute the hash from `GET /api/passports/{id}`.
+- **Promise vs Reality** (`/api/promises`): record a verifiable promise with a deadline, re-check it any time, and keep the history. Statuses: PENDING, ON_TRACK, KEPT, BROKEN, REGRESSED (promise met earlier, then reversed), UNKNOWN.
+
+## Mainnet
+Set `SOLANA_CLUSTER=mainnet-beta`, a mainnet `SOLANA_RPC_URL`, and a **separate** attestor wallet funded with a small amount of SOL (each memo costs about 5,000 lamports). `KEGGO_ANCHOR_DAILY_CAP` limits on-chain writes per day.
+
 ## On-chain proof (Solana Memo)
 Any verdict can be anchored with one click ("Anchor proof on Solana"): Keggo's attestor wallet sends a Solana Memo transaction `keggo:v1:<VERDICT>:<evidence sha256>:<claim id>`, so the evidence hash is public and tamper-proof. Devnet by default.
 ```bash
