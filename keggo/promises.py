@@ -41,7 +41,7 @@ def check(pid: int):
 
 def listing():
     with verify._db() as c:
-        rows = c.execute("SELECT p.*, (SELECT COUNT(*) FROM promise_checks k WHERE k.promise_id=p.id) checks FROM promises p ORDER BY id DESC").fetchall()
+        rows = c.execute("SELECT p.*, (SELECT COUNT(*) FROM promise_checks k WHERE k.promise_id=p.id) checks, (SELECT observed FROM promise_checks k WHERE k.promise_id=p.id ORDER BY k.id DESC LIMIT 1) last_observed FROM promises p ORDER BY id DESC").fetchall()
     return [dict(r) for r in rows]
 
 

@@ -101,6 +101,7 @@ def test_promise_lifecycle():
     pid2 = c.post("/api/promises", json={"token": "DemoRug1", "text": "top10 under 20%", "metric": "top10_holder_pct", "op": "<", "value": 20, "deadline": "2020-01-01"}).json()["id"]
     assert c.post(f"/api/promises/{pid2}/check").json()["status"] == "BROKEN"
     assert len(c.get(f"/api/promises/{pid}/history").json()) == 1
+    assert any(x["id"] == pid and x["last_observed"] for x in c.get("/api/promises").json())
 
 def test_anchor_cap(monkeypatch):
     from keggo import verify as V
